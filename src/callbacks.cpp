@@ -21,6 +21,9 @@
 #include <vector>
 
 #include <SDL.h>
+#if defined(__linux__)
+#include <unistd.h>
+#endif
 #if defined(_WIN32) || defined(__APPLE__)
 #   include <SDL_syswm.h>
 #endif
@@ -153,6 +156,14 @@ void refresh_players() {
 #endif
 
 void poll_input() {
+#if defined(__linux__)
+    // SDL event polling must stay on the video thread. As on macOS,
+    // skip the game-thread call: concurrent controller enumeration and
+    // player assignment can corrupt the heap during controller hotplug.
+    if (::gettid() != ::getpid()) {
+        return;
+    }
+#endif
 #if defined(__APPLE__)
     // On macOS this must not run anywhere but the main thread. Draining SDL's
     // event queue pumps Cocoa, and AppKit is main-thread-only -- doing it from
